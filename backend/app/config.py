@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRATION_MINUTES: int = 30
 
+    # Better Auth configuration
+    BETTER_AUTH_SECRET: str
+
     # API configuration
     API_BASE_URL: str = "http://localhost:8000"
 

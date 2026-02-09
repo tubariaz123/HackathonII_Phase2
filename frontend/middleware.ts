@@ -5,11 +5,13 @@
  * - /dashboard - requires valid session
  *
  * Redirects to /signin if unauthenticated.
+ *
+ * NOTE: Uses cookie-based check (Edge Runtime compatible).
+ * Full session validation happens on the API/page level.
  */
 
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { auth } from "@/lib/auth";
 
 // ============================================================================
 // Protected Routes Configuration
@@ -18,12 +20,19 @@ import { auth } from "@/lib/auth";
 const PROTECTED_ROUTES = ["/dashboard"];
 const AUTH_ROUTES = ["/signin", "/signup"];
 
+// Better Auth cookie name (matches lib/auth.ts cookiePrefix)
+const SESSION_COOKIE_NAME = "better-auth.session_token";
+
 // ============================================================================
 // Middleware Function
 // ============================================================================
 
-export async function middleware(request: NextRequest) {
+export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Check for session cookie (lightweight Edge Runtime compatible check)
+  const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME);
+  const hasSession = !!sessionCookie?.value;
 
   // Check if route requires authentication
   const isProtectedRoute = PROTECTED_ROUTES.some((route) =>
@@ -36,53 +45,22 @@ export async function middleware(request: NextRequest) {
   // Protected Route - Require Authentication
   // ============================================================================
 
-  if (isProtectedRoute) {
-    try {
-      // Get session from Better Auth
-      const session = await auth.api.getSession({
-        headers: request.headers
-      });
-
-      // No session - redirect to signin
-      if (!session?.user) {
-        const signinUrl = new URL("/signin", request.url);
-        signinUrl.searchParams.set("redirect", pathname);
-        return NextResponse.redirect(signinUrl);
-      }
-
-      // Valid session - allow access
-      return NextResponse.next();
-    } catch (error) {
-      // Session check failed - redirect to signin
-      console.error("Middleware auth check failed:", error);
-      const signinUrl = new URL("/signin", request.url);
-      signinUrl.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(signinUrl);
-    }
+  if (isProtectedRoute && !hasSession) {
+    const signinUrl = new URL("/signin", request.url);
+    signinUrl.searchParams.set("redirect", pathname);
+    return NextResponse.redirect(signinUrl);
   }
 
   // ============================================================================
   // Auth Route - Redirect if Already Authenticated
   // ============================================================================
 
-  if (isAuthRoute) {
-    try {
-      const session = await auth.api.getSession({
-        headers: request.headers
-      });
-
-      // Already authenticated - redirect to dashboard
-      if (session?.user) {
-        return NextResponse.redirect(new URL("/dashboard", request.url));
-      }
-    } catch (error) {
-      // Session check failed - allow access to auth pages
-      console.error("Middleware auth check failed:", error);
-    }
+  if (isAuthRoute && hasSession) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   // ============================================================================
-  // Unprotected Route - Allow Access
+  // Allow Access
   // ============================================================================
 
   return NextResponse.next();
@@ -100,7 +78,8 @@ export const config = {
      * - _next/image (image optimization)
      * - favicon.ico (favicon)
      * - public files (images, fonts, etc.)
+     * - api routes (handled separately)
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"
+    "/((?!_next/static|_next/image|favicon.ico|api|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"
   ]
 };

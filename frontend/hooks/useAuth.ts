@@ -7,13 +7,13 @@
  * - Sign in existing user
  * - Sign out current user
  *
- * Wraps Better Auth methods with React state management.
+ * Uses Better Auth client for browser-compatible auth operations.
  */
 
 "use client";
 
 import { useState, useEffect } from "react";
-import { auth } from "@/lib/auth";
+import { authClient } from "@/lib/auth-client";
 import { User, UseAuthReturn } from "@/lib/types";
 import { getErrorMessage } from "@/lib/api-client";
 
@@ -30,13 +30,13 @@ export function useAuth(): UseAuthReturn {
     async function loadSession() {
       try {
         setIsLoading(true);
-        const session = await auth.api.getSession();
+        const session = await authClient.getSession();
 
-        if (session?.user) {
+        if (session?.data?.user) {
           setUser({
-            id: session.user.id,
-            email: session.user.email,
-            created_at: session.user.createdAt
+            id: session.data.user.id,
+            email: session.data.user.email,
+            created_at: session.data.user.createdAt
           });
         } else {
           setUser(null);
@@ -61,15 +61,15 @@ export function useAuth(): UseAuthReturn {
       setError(null);
       setIsLoading(true);
 
-      // Call Better Auth signup
-      const result = await auth.api.signUp.email({
+      // Call Better Auth signup via client
+      const result = await authClient.signUp.email({
         email,
         password,
-        callbackURL: "/dashboard" // Redirect after signup
+        name: email.split("@")[0] // Use email prefix as name
       });
 
       if (result.error) {
-        throw new Error(result.error.message);
+        throw new Error(result.error.message || "Signup failed");
       }
 
       // Update user state
@@ -103,15 +103,14 @@ export function useAuth(): UseAuthReturn {
       setError(null);
       setIsLoading(true);
 
-      // Call Better Auth signin
-      const result = await auth.api.signIn.email({
+      // Call Better Auth signin via client
+      const result = await authClient.signIn.email({
         email,
-        password,
-        callbackURL: "/dashboard" // Redirect after signin
+        password
       });
 
       if (result.error) {
-        throw new Error(result.error.message);
+        throw new Error(result.error.message || "Signin failed");
       }
 
       // Update user state
@@ -145,8 +144,8 @@ export function useAuth(): UseAuthReturn {
       setError(null);
       setIsLoading(true);
 
-      // Call Better Auth signout
-      await auth.api.signOut();
+      // Call Better Auth signout via client
+      await authClient.signOut();
 
       // Clear user state
       setUser(null);

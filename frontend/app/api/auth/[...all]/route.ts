@@ -1,17 +1,21 @@
 /**
  * Better Auth API Route Handler
  *
- * Handles all authentication endpoints:
- * - POST /api/auth/signup - User registration
- * - POST /api/auth/signin - User login
- * - POST /api/auth/signout - User logout
- * - GET /api/auth/session - Get current session
- *
- * Uses Better Auth library for JWT token management.
+ * Handles all authentication endpoints via catch-all route.
  */
 
 import { auth } from "@/lib/auth";
-import { toNextJsHandler } from "better-auth/next-js";
+import { NextRequest } from "next/server";
 
-// Export Better Auth handlers for Next.js App Router
-export const { GET, POST } = toNextJsHandler(auth);
+// Use Node.js runtime for pg/crypto support
+export const runtime = "nodejs";
+
+// Handle GET requests
+export async function GET(request: NextRequest) {
+  return auth.handler(request);
+}
+
+// Handle POST requests
+export async function POST(request: NextRequest) {
+  return auth.handler(request);
+}
