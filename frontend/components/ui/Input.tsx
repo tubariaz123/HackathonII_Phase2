@@ -1,35 +1,14 @@
-/**
- * Input Component
- *
- * Reusable input field with label and error support.
- * Styled with Tailwind CSS.
- */
+"use client";
 
-import React from "react";
+import { useId } from "react";
 
-export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
-  error?: string;
 }
 
-export function Input({
-  label,
-  error,
-  className = "",
-  id,
-  ...props
-}: InputProps) {
-  // Generate unique ID if not provided
-  const inputId = id || `input-${Math.random().toString(36).substr(2, 9)}`;
-
-  // Base styles
-  const baseStyles =
-    "w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-colors duration-200";
-
-  // Conditional styles based on error state
-  const stateStyles = error
-    ? "border-red-500 focus:ring-red-500 focus:border-red-500"
-    : "border-gray-300 focus:ring-blue-500 focus:border-blue-500";
+export function Input({ label, className = "", id, ...props }: InputProps) {
+  const reactId = useId();
+  const inputId = id ?? `input-${reactId}`;
 
   return (
     <div className="w-full">
@@ -40,20 +19,13 @@ export function Input({
         >
           {label}
         </label>
-      )
-      }
+      )}
+
       <input
         id={inputId}
-        className={`${baseStyles} ${stateStyles} ${className}`}
-        aria-invalid={error ? "true" : "false"}
-        aria-describedby={error ? `${inputId}-error` : undefined}
         {...props}
+        className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 ${className}`}
       />
-      {error && (
-        <p id={`${inputId}-error`} className="mt-1 text-sm text-red-600">
-          {error}
-        </p>
-      )}
     </div>
   );
 }
