@@ -51,6 +51,10 @@ async def health_check():
     }
 
 
+# Include auth routes
+from app.api.routes import auth
+app.include_router(auth.router, tags=["Authentication"])
+
 # Include task routes
 from app.api.routes import tasks
 app.include_router(tasks.router, prefix="/api", tags=["Tasks"])

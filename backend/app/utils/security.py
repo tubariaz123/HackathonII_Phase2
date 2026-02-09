@@ -16,74 +16,78 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Password hashing context using bcrypt
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# =========================
+# PASSWORD HASHING (ARGON2)
+# =========================
+pwd_context = CryptContext(
+    schemes=["argon2"],
+    deprecated="auto"
+)
 
 
+# =========================
+# JWT UTILITIES
+# =========================
 def decode_jwt_token(token: str) -> TokenData:
-    """
-    Decode and verify JWT token.
-
-    Args:
-        token: JWT token string to decode
-
-    Returns:
-        TokenData containing user_id from token payload
-
-    Raises:
-        HTTPException 401: If token is invalid, expired, or missing user_id
-    """
     try:
-        # Decode JWT token using secret key and algorithm
         payload = jwt.decode(
             token,
             settings.JWT_SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM]
         )
 
-        # Extract user_id from payload
-        user_id: int = payload.get("user_id")
+        user_id: int | None = payload.get("user_id")
         if user_id is None:
-            logger.warning("JWT verification failed - missing user_id claim, status_code=401")
+            logger.warning("JWT verification failed - missing user_id claim")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token: missing user_id claim",
+                detail="Invalid token",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
         return TokenData(user_id=user_id)
 
     except JWTError as e:
-        logger.warning(f"JWT verification failed - error={str(e)}, status_code=401")
+        logger.warning(f"JWT verification failed - {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Invalid token: {str(e)}",
+            detail="Invalid token",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
 
+def create_access_token(data: dict) -> str:
+    from datetime import datetime, timedelta
+
+    to_encode = data.copy()
+    expire = datetime.utcnow() + timedelta(
+        minutes=settings.JWT_EXPIRATION_MINUTES
+    )
+
+    to_encode.update({
+        "exp": expire,
+        "user_id": int(data.get("sub"))
+    })
+
+    return jwt.encode(
+        to_encode,
+        settings.JWT_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM
+    )
+
+
+# =========================
+# PASSWORD HELPERS
+# =========================
 def hash_password(password: str) -> str:
     """
-    Hash a password using bcrypt.
-
-    Args:
-        password: Plain text password to hash
-
-    Returns:
-        Hashed password string
+    Hash password using Argon2 (no length limits).
     """
     return pwd_context.hash(password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
-    Verify a password against its hash.
-
-    Args:
-        plain_password: Plain text password to verify
-        hashed_password: Hashed password to compare against
-
-    Returns:
-        True if password matches, False otherwise
+    Verify password using Argon2.
     """
     return pwd_context.verify(plain_password, hashed_password)

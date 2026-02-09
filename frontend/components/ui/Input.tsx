@@ -40,7 +40,8 @@ export function Input({
         >
           {label}
         </label>
-      )}
+      )
+      }
       <input
         id={inputId}
         className={`${baseStyles} ${stateStyles} ${className}`}

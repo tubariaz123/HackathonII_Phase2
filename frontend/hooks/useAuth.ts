@@ -1,92 +1,67 @@
 /**
  * useAuth Hook
  *
- * Provides authentication functionality:
- * - Get current user session
+ * Provides authentication functionality using Backend API:
  * - Sign up new user
  * - Sign in existing user
  * - Sign out current user
- *
- * Uses Better Auth client for browser-compatible auth operations.
+ * - Get current user from token
  */
 
 "use client";
 
 import { useState, useEffect } from "react";
-import { authClient } from "@/lib/auth-client";
+import axios from "axios";
 import { User, UseAuthReturn } from "@/lib/types";
-import { getErrorMessage } from "@/lib/api-client";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export function useAuth(): UseAuthReturn {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // ============================================================================
-  // Get Current Session
-  // ============================================================================
-
+  // Load user from localStorage on mount
   useEffect(() => {
-    async function loadSession() {
-      try {
-        setIsLoading(true);
-        const session = await authClient.getSession();
+    const token = localStorage.getItem("access_token");
+    const savedUser = localStorage.getItem("user");
 
-        if (session?.data?.user) {
-          setUser({
-            id: session.data.user.id,
-            email: session.data.user.email,
-            created_at: session.data.user.createdAt
-          });
-        } else {
-          setUser(null);
-        }
-      } catch (err) {
-        console.error("Failed to load session:", err);
-        setUser(null);
-      } finally {
-        setIsLoading(false);
+    if (token && savedUser) {
+      try {
+        setUser(JSON.parse(savedUser));
+      } catch {
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("user");
       }
     }
-
-    loadSession();
+    setIsLoading(false);
   }, []);
 
-  // ============================================================================
   // Sign Up
-  // ============================================================================
-
   const signUp = async (email: string, password: string): Promise<void> => {
     try {
       setError(null);
       setIsLoading(true);
 
-      // Call Better Auth signup via client
-      const result = await authClient.signUp.email({
+      const response = await axios.post(`${API_URL}/auth/register`, {
         email,
-        password,
-        name: email.split("@")[0] // Use email prefix as name
+        password
       });
 
-      if (result.error) {
-        throw new Error(result.error.message || "Signup failed");
-      }
+      const { access_token, user: userData } = response.data;
 
-      // Update user state
-      if (result.data?.user) {
-        setUser({
-          id: result.data.user.id,
-          email: result.data.user.email,
-          created_at: result.data.user.createdAt
-        });
-      }
+      // Save token and user
+      localStorage.setItem("access_token", access_token);
+      localStorage.setItem("user", JSON.stringify(userData));
+
+      setUser(userData);
 
       // Redirect to dashboard
-      if (typeof window !== "undefined") {
-        window.location.href = "/dashboard";
-      }
-    } catch (err) {
-      const errorMsg = getErrorMessage(err);
+      window.location.href = "/dashboard";
+    } catch (err: unknown) {
+      const errorMsg = axios.isAxiosError(err)
+        ? err.response?.data?.detail || "Signup failed"
+        : "Signup failed";
       setError(errorMsg);
       throw new Error(errorMsg);
     } finally {
@@ -94,40 +69,31 @@ export function useAuth(): UseAuthReturn {
     }
   };
 
-  // ============================================================================
   // Sign In
-  // ============================================================================
-
   const signIn = async (email: string, password: string): Promise<void> => {
     try {
       setError(null);
       setIsLoading(true);
 
-      // Call Better Auth signin via client
-      const result = await authClient.signIn.email({
+      const response = await axios.post(`${API_URL}/auth/login`, {
         email,
         password
       });
 
-      if (result.error) {
-        throw new Error(result.error.message || "Signin failed");
-      }
+      const { access_token, user: userData } = response.data;
 
-      // Update user state
-      if (result.data?.user) {
-        setUser({
-          id: result.data.user.id,
-          email: result.data.user.email,
-          created_at: result.data.user.createdAt
-        });
-      }
+      // Save token and user
+      localStorage.setItem("access_token", access_token);
+      localStorage.setItem("user", JSON.stringify(userData));
+
+      setUser(userData);
 
       // Redirect to dashboard
-      if (typeof window !== "undefined") {
-        window.location.href = "/dashboard";
-      }
-    } catch (err) {
-      const errorMsg = getErrorMessage(err);
+      window.location.href = "/dashboard";
+    } catch (err: unknown) {
+      const errorMsg = axios.isAxiosError(err)
+        ? err.response?.data?.detail || "Login failed"
+        : "Login failed";
       setError(errorMsg);
       throw new Error(errorMsg);
     } finally {
@@ -135,37 +101,27 @@ export function useAuth(): UseAuthReturn {
     }
   };
 
-  // ============================================================================
   // Sign Out
-  // ============================================================================
-
   const signOut = async (): Promise<void> => {
     try {
       setError(null);
       setIsLoading(true);
 
-      // Call Better Auth signout via client
-      await authClient.signOut();
+      // Clear local storage
+      localStorage.removeItem("access_token");
+      localStorage.removeItem("user");
 
-      // Clear user state
       setUser(null);
 
-      // Redirect to signin page
-      if (typeof window !== "undefined") {
-        window.location.href = "/signin";
-      }
-    } catch (err) {
-      const errorMsg = getErrorMessage(err);
+      // Redirect to signin
+      window.location.href = "/signin";
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : "Logout failed";
       setError(errorMsg);
-      console.error("Sign out failed:", errorMsg);
     } finally {
       setIsLoading(false);
     }
   };
-
-  // ============================================================================
-  // Return Hook Interface
-  // ============================================================================
 
   return {
     user,
