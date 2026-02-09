@@ -21,7 +21,7 @@ export function useAuth(): UseAuthReturn {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Load user from localStorage on mount
+  // Load user from localStorage on mount and sync cookie
   useEffect(() => {
     const token = localStorage.getItem("access_token");
     const savedUser = localStorage.getItem("user");
@@ -29,9 +29,12 @@ export function useAuth(): UseAuthReturn {
     if (token && savedUser) {
       try {
         setUser(JSON.parse(savedUser));
+        // Ensure session cookie is set for middleware
+        document.cookie = `better-auth.session_token=${token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
       } catch {
         localStorage.removeItem("access_token");
         localStorage.removeItem("user");
+        document.cookie = "better-auth.session_token=; path=/; max-age=0";
       }
     }
     setIsLoading(false);
@@ -53,6 +56,9 @@ export function useAuth(): UseAuthReturn {
       // Save token and user
       localStorage.setItem("access_token", access_token);
       localStorage.setItem("user", JSON.stringify(userData));
+
+      // Set session cookie for middleware authentication
+      document.cookie = `better-auth.session_token=${access_token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
 
       setUser(userData);
 
@@ -86,6 +92,9 @@ export function useAuth(): UseAuthReturn {
       localStorage.setItem("access_token", access_token);
       localStorage.setItem("user", JSON.stringify(userData));
 
+      // Set session cookie for middleware authentication
+      document.cookie = `better-auth.session_token=${access_token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+
       setUser(userData);
 
       // Redirect to dashboard
@@ -110,6 +119,9 @@ export function useAuth(): UseAuthReturn {
       // Clear local storage
       localStorage.removeItem("access_token");
       localStorage.removeItem("user");
+
+      // Clear session cookie
+      document.cookie = "better-auth.session_token=; path=/; max-age=0";
 
       setUser(null);
 
